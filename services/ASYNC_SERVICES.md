@@ -1,6 +1,6 @@
 # Async services map (NATS JetStream)
 
-Last checked: 2026-12-17 via SSH to `gunlinux.ru:187`, `n01.gunlinux.ru`, `time.gunlinux.ru`.
+Last checked: 2026-12-18 via SSH to `gunlinux.ru:187`, `n01.gunlinux.ru`, `time.gunlinux.ru`.
 
 ## Broker
 
@@ -17,9 +17,9 @@ All streams: `limits` retention, `discard: old`, `duplicate_window: 2m`, file st
 | Stream | Subjects | Retention | Producers | Durable pull consumers |
 |---|---|---|---|---|
 | `CHAT_MESSAGES` | `chat.messages.>` | 7d / 1 GB | `twitch_consumer` (`chat.messages.twitch`), `youtube_consumer` (`chat.messages.youtube`) | `stream_stats_consumer` |
-| `DONATIONS` | `donations.events` | 7d / 256 MB | `donation_alerts` (n01) | `beerstat`, `donats-worker` (both get every event) |
+| `DONATIONS` | `donations.events` | 7d / 256 MB | `donation_alerts` (n01) | `beerstat` |
 | `TWITCH_EVENTS` | `twitch.events` | 1d / 128 MB | `bot_twitch` getter | `twitch-worker`, `local-client` (Mac; both get every event) |
-| `TWITCH_OUT` | `twitch.out` | 1d / 128 MB | `donats-worker`, `twitch-worker`, `twitch_mssg.py` CLI | `twitch-sender` |
+| `TWITCH_OUT` | `twitch.out` | 1d / 128 MB | `beerstat`, `twitch-worker`, `twitch_mssg.py` CLI | `twitch-sender` |
 
 All consumers use explicit ack, `DeliverPolicy.All`, `max_deliver=10`. Topology is owned by `/home/loki/nats/provision.sh` (also in `services/nats/provision.sh`); services do not redeclare streams.
 
@@ -31,8 +31,7 @@ All consumers use explicit ack, `DeliverPolicy.All`, `max_deliver=10`. Topology 
 | `youtube_consumer` | time.gunlinux.ru | polls YouTube live chat; publishes `chat.messages.youtube` (`Nats-Msg-Id = YOUTUBE:<message_id>`) |
 | `stream_stats_consumer` | gunlinux.ru | consumes `CHAT_MESSAGES/stream_stats_consumer`; POSTs to `stream_stats` API |
 | `donation_alerts` | n01.gunlinux.ru | DonationAlerts gateway listener; publishes `donations.events` |
-| `beerstat` | gunlinux.ru | consumes `DONATIONS/beerstat`; POSTs to beerstat API (Twitch announcements disabled via `TWITCH_OUT=-`) |
-| `bot_redonats` (`donats-worker`) | gunlinux.ru | consumes `DONATIONS/donats-worker`; publishes announcements to `twitch.out` |
+| `beerstat` | gunlinux.ru | consumes `DONATIONS/beerstat`; POSTs to beerstat API; publishes announcements to `twitch.out` |
 | `bot_twitch` getter | gunlinux.ru | consumes Twitch EventSub; publishes `twitch.events` |
 | `bot_twitch` worker | gunlinux.ru | consumes `TWITCH_EVENTS/twitch-worker`; handles commands; publishes replies to `twitch.out` |
 | `bot_twitch` sender | gunlinux.ru | consumes `TWITCH_OUT/twitch-sender`; posts to Twitch chat |
@@ -45,10 +44,10 @@ Twitch EventSub ─► twitch_consumer ─┐
                                     ├─► CHAT_MESSAGES ─► stream_stats_consumer ─► stream_stats API
 YouTube live chat ─► youtube_consumer ─┘
 
-DonationAlerts ─► donation_alerts (n01) ─► DONATIONS ─┬─► beerstat ─► beerstat API
-                                                      └─► donats-worker ─┐
-                                                                         ▼
-Twitch EventSub ─► bot_twitch getter ─► TWITCH_EVENTS ─┬─► twitch-worker ┤
+DonationAlerts ─► donation_alerts (n01) ─► DONATIONS ─► beerstat ─► beerstat API
+                                                          │
+                                                          ▼
+Twitch EventSub ─► bot_twitch getter ─► TWITCH_EVENTS ─┬─► twitch-worker ─┐
                                                        └─► local-client   │
                                                                           ▼
                                                         TWITCH_OUT ─► twitch-sender ─► Twitch chat
@@ -65,6 +64,6 @@ RabbitMQ DLQs were empty; no replacement DLQ stream is used. Failures are logged
 ## Deployment notes
 
 - Env var `NATS_URL` replaces all `RABBIT_*` / `amqp_dsn` variables; `.env` files on servers are mode 600.
-- `bot_twitch`, `twitch_consumer`, `stream_stats_consumer`, `beerstat`, `bot_redonats` use `127.0.0.1:4222` (host network); `youtube_consumer`, `donation_alerts`, and the Mac client use `gunlinux.ru:4222`.
+- `bot_twitch`, `twitch_consumer`, `stream_stats_consumer`, `beerstat` use `127.0.0.1:4222` (host network); `youtube_consumer`, `donation_alerts`, and the Mac client use `gunlinux.ru:4222`.
 - `services/nats/provision.sh` and `services/nats/README.md` document topology provisioning.
 - Legacy RabbitMQ vhost `/` and all `prod` queues were retired with the `rabbit` container on 2026-12-17.

@@ -1,13 +1,13 @@
 # gunlinux.ru — deployed services
 
-Last checked: 2026-12-17 (SSH `loki@gunlinux.ru:187`, `n01.gunlinux.ru:22`, `time.gunlinux.ru:22`).
+Last checked: 2026-12-18 (SSH `loki@gunlinux.ru:187`, `n01.gunlinux.ru:22`, `time.gunlinux.ru:22`).
 
 `gunlinux.ru`, `n01.gunlinux.ru`, and `time.gunlinux.ru` are separate hosts — each has its own table below.
 
 ## GitHub-deployed projects WITHOUT Sentry
 
 None. As of 2026-12-16 all GitHub-deployed services on gunlinux.ru have a `bugs.gunlinux.ru` DSN configured
-and working (including `bot_redonats`, rebuilt with `sentry-sdk==3.1.0`).
+and working.
 
 ## All deployed services
 
@@ -23,8 +23,7 @@ and working (including `bot_redonats`, rebuilt with `sentry-sdk==3.1.0`).
 | stream_stats | `stats.gunlinux.ru` :8001 | GitHub `gunlinux/stream_stats` | GitHub Actions → Docker `gunlinuxloki/stream_stats:7ee533b`, `stream_stats.service` | DSN `/8` (`.env`) |
 | stream_stats_consumer | — | GitHub `gunlinux/stream_stats_consumer` | GitHub Actions → Docker `gunlinuxloki/stream_stats_consumer:f2bd54a`, `stream_stats_consumer.service` | DSN `/9` (`.env`) |
 | dummy_callback | `gunlinux.ru/callback` :6019 | GitHub `gunlinux/dummy_callback` | GitHub Actions → Docker `gunlinuxloki/dummy_callback:2cdfbb0`, `dummy_callback.service` | DSN `/10` (`.env`) |
-| bot_redonats | — | GitHub `gunlinux/bot_redonats` | GitHub Actions → Docker `gunlinuxloki/bot_redonats:3003cca`, `bot@donats_worker.service` | DSN `/11` (`.env`, `sentry-sdk==3.1.0`) |
-| bot_twitch (retwitch) | — | GitHub `gunlinux/bot_twitch` | GitHub Actions → Docker Hub `gunlinuxloki/bot_twitch:c001c5a`, `bot@twitch_*` container units (getter/sender/worker) | DSN `/12` (`.env`, init in `retwitch/utils.py`) |
+| bot_twitch | — | GitHub `gunlinux/bot_twitch` | GitHub Actions → Docker Hub `gunlinuxloki/bot_twitch:<sha>`, `bot@twitch_*` container units (Rust getter/sender/worker; SQLite at `/data/bot_twitch.db`) | DSN `/12` (`.env`) |
 | photo.gunlinux.ru | `photo.gunlinux.ru` :7000 | `/home/leha/leha/photo-competition` (non-git) | systemd `photo.gunlinux.ru.service` (auto-restart) | none |
 | ts.gunlinux.ru | `ts.gunlinux.ru` :5003 | Bitbucket `gunlinux/tsender` | systemd `ts.gunlinux.ru.service` (failed) | n/a |
 | gate | `gate.gunlinux.ru`, `gatedev.gunlinux.ru` | Bitbucket `gunlinux/gate` | legacy (not in systemd list) | n/a |
@@ -58,8 +57,9 @@ GitHub-deployed projects without Sentry: **none** (`youtube_consumer` got Sentry
 
 - Async messaging runs on NATS JetStream (`CHAT_MESSAGES`, `DONATIONS`, `TWITCH_EVENTS`, `TWITCH_OUT`); RabbitMQ was decommissioned 2026-12-17. See `ASYNC_SERVICES.md` for the producer/consumer map and `services/nats/` for provisioning.
 - Sentry endpoint is the self-hosted `bugs.gunlinux.ru` (see `USAGE.md` for DSN/API details and IP allowlist).
-- `beerstat_api` (7), `stream_stats` (8), `stream_stats_consumer` (9), `dummy_callback` (10), `bot_redonats` (11), `bot_twitch` (12), `youtube_consumer` (13) got Sentry on 2026-12-16; DSNs are in systemd drop-ins (`bs.gunlinux.ru`, `dummy_callback`) or `.env` (the rest). `bot_twitch` init added to `retwitch/utils.py`; `youtube_consumer` init added to `src/__main__.py`; `bot_redonats` upgraded to `sentry-sdk==3.1.0` and redeployed (`4c80d57`), ingest verified.
+- `beerstat_api` (7), `stream_stats` (8), `stream_stats_consumer` (9), `dummy_callback` (10), `bot_twitch` (12), `youtube_consumer` (13) got Sentry on 2026-12-16; DSNs are in systemd drop-ins (`bs.gunlinux.ru`, `dummy_callback`) or `.env` (the rest). `bot_twitch` init added to `retwitch/utils.py`; `youtube_consumer` init added to `src/__main__.py`.
 - `donation_alerts` is deployed only on n01 (Sentry DSN `/6`); the old checkout on gunlinux.ru was removed 2026-12-16.
+- `bot_redonats` (Sentry DSN `/11`) was retired on 2026-12-18: `bot@donats_worker.service` stopped and removed, NATS consumer `DONATIONS/donats-worker` deleted, deploy workflow removed and the GitHub repo archived. Donation announcements are now published to `twitch.out` by `beerstat` (`TWITCH_OUT=twitch.out`).
 - `bot_twitch` switched to Docker on 2026-12-16 (`8f4eb33`): one image `gunlinuxloki/bot_twitch:<sha>` runs as three `bot@twitch_{getter,sender,worker}` container units; token state moved to `/home/loki/projects/bot/bot_twitch/data` (mounted `/data`), `commands/` mounted read-only, logs go to journald (`FILE_LOG=`).
 - All active GitHub app services now have CI + deploy workflows pushing Docker images to Docker Hub and deploying over SSH (`beerstat_api`, `stream_stats`, `stream_stats_consumer`, `dummy_callback`, `clock_trainer` added 2026-12-16). GitHub repo secrets used: `DEPLOY_HOST`, `DOCKERHUB_USERNAME`, `DOCKERHUB_TOKEN`, `PRIVATE_KEY_SSH`; Docker Hub login configured on gunlinux.ru and time.gunlinux.ru.
 - `twitch_tester` (GitHub) and `currency_helper` (GitHub) are not deployed services.
