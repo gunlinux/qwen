@@ -1,0 +1,18 @@
+# Private keys, tokens, credentials
+/secrets/
+/keys/
+*_token*
+*.pem
+*.key
+id_rsa
+id_ed25519
+id_github
+id_prod
+
+# Local env files (examples stay tracked)
+.env
+.env.*
+!.env.example
+
+# Nested service clones (own git repos)
+/services/repos/
